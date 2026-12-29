@@ -1,0 +1,20 @@
+{
+  "name": "agent-pr-guard",
+  "version": "0.1.0",
+  "description": "CLI for agent-pr-guard: risk-tiered, evidence-first guard for AI-generated pull requests",
+  "license": "Apache-2.0",
+  "type": "module",
+  "bin": {
+    "agent-pr-guard": "./dist/bin.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@agent-pr-guard/core": "workspace:*"
+  }
+}

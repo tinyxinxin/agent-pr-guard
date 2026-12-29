@@ -1,0 +1,14 @@
+version: 1
+
+# Example configuration. Everything is optional; remove a key to use the default.
+thresholds:
+  medium: 30
+  high: 65
+largeDiffLines: 400
+maxFiles: 30
+sensitivePaths:
+  - "**/auth/**"
+  - "**/migrations/**"
+  - "**/.github/workflows/**"
+# Turn a triggered rule into a hard block instead of a recommendation.
+blockOn: []
