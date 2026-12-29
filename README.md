@@ -1,5 +1,7 @@
 # agent-pr-guard
 
+**English** | [简体中文](README.zh-CN.md) | [日本語](README.ja.md) | [Deutsch](README.de.md) | [Français](README.fr.md)
+
 **Risk-tiered, evidence-first guard for AI-generated pull requests.**
 
 It reads a pull request's diff, scores risk with explainable rules, suggests a review order, and emits a reviewable evidence package — without calling a model, storing your source, or replacing your CI.
