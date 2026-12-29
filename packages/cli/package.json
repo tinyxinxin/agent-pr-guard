@@ -1,6 +1,6 @@
 {
   "name": "agent-pr-guard",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "CLI for agent-pr-guard: risk-tiered, evidence-first guard for AI-generated pull requests",
   "license": "Apache-2.0",
   "type": "module",

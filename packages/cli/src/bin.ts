@@ -1,23 +1,35 @@
 #!/usr/bin/env node
 import { execFileSync } from "node:child_process";
-import { readFile, writeFile } from "node:fs/promises";
+import { writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { analyze, buildEvidence, loadConfigFile, DEFAULT_CONFIG, type GuardConfig, type PullRequestContext } from "@agent-pr-guard/core";
+import {
+  analyze,
+  buildEvidence,
+  DEFAULT_CONFIG,
+  loadConfigFile,
+  withLlmReview,
+  type GuardConfig,
+  type PullRequestContext
+} from "@agent-pr-guard/core";
 import { parseGitDiff } from "./diff.js";
-import { renderMarkdown, renderTerminal } from "./render.js";
+import { renderMarkdown, renderTerminal, renderExplain } from "./render.js";
 
 const HELP = `agent-pr-guard — risk-tiered, evidence-first guard for AI-generated pull requests
 
 Usage:
-  agent-pr-guard check [--range <rev-range>] [--config <file>] [--json] [--evidence <file>]
+  agent-pr-guard check [--range <rev-range>] [--config <file>] [--json] [--explain]
+                       [--evidence <file>] [--llm] [--title <text>] [--author <name>]
   agent-pr-guard --help
 
 Options for "check":
   --range <rev>       Git revision range, defaults to HEAD~1..HEAD.
   --config <file>     Path to a YAML config file (defaults to .agent-pr-guard.yml if present).
   --json              Print the evidence JSON instead of the human summary.
+  --explain           Print a per-file explanation of the review order.
   --evidence <file>   Also write the evidence JSON to <file>.
+  --llm               Enable the optional model-assisted review (requires endpoint/model/api key
+                      in the config and the key in the env var named by llm.apiKeyEnv).
   --title <text>      PR title to display in the report.
   --author <name>     PR author login to display in the report.
 
@@ -66,7 +78,9 @@ async function main(): Promise<number> {
       range: { type: "string" },
       config: { type: "string" },
       json: { type: "boolean" },
+      explain: { type: "boolean" },
       evidence: { type: "string" },
+      llm: { type: "boolean" },
       title: { type: "string" },
       author: { type: "string" }
     }
@@ -85,6 +99,9 @@ async function main(): Promise<number> {
 
   const cwd = process.cwd();
   const config = await loadConfig(values.config, cwd);
+  if (values.llm) {
+    config.llm = { ...(config.llm ?? {}), enabled: true };
+  }
   const range = values.range ?? "HEAD~1..HEAD";
   let context: PullRequestContext;
   try {
@@ -95,7 +112,8 @@ async function main(): Promise<number> {
   }
 
   const result = analyze(context, config);
-  const evidence = buildEvidence(context, result);
+  let evidence = buildEvidence(context, result);
+  evidence = await withLlmReview(evidence, context, config);
 
   if (values.evidence) {
     await writeFile(resolve(cwd, values.evidence), `${JSON.stringify(evidence, null, 2)}\n`, "utf8");
@@ -104,7 +122,10 @@ async function main(): Promise<number> {
   if (values.json) {
     process.stdout.write(`${JSON.stringify(evidence, null, 2)}\n`);
   } else {
-    process.stdout.write(`${renderTerminal(evidence)}\n\n---\n\n${renderMarkdown(evidence)}\n`);
+    const parts = [renderTerminal(evidence)];
+    if (values.explain) parts.push("", renderExplain(evidence));
+    parts.push("", "---", "", renderMarkdown(evidence));
+    process.stdout.write(`${parts.join("\n")}\n`);
   }
 
   if (result.decision === "block") return 3;

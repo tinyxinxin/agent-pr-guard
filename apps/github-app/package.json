@@ -1,6 +1,6 @@
 {
   "name": "@agent-pr-guard/github-app",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "GitHub App that runs agent-pr-guard on pull_request events and posts a review comment + check run",
   "license": "Apache-2.0",
@@ -15,6 +15,7 @@
     "@agent-pr-guard/core": "workspace:*",
     "@octokit/auth-app": "^7.1.3",
     "@octokit/rest": "^21.0.2",
-    "dotenv": "^16.4.7"
+    "dotenv": "^16.4.7",
+    "yaml": "^2.9.1"
   }
 }

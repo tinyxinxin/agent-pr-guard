@@ -1,6 +1,8 @@
 export * from "./types.js";
 export { DEFAULT_CONFIG } from "./config.js";
-export { mergeConfig, loadConfigFile } from "./config-loader.js";
+export { mergeConfig, loadConfigFile, parseConfigObject } from "./config-loader.js";
+export { PACKS, PACK_NAMES, isKnownPack, applyPacks } from "./packs.js";
+export { DEFAULT_LLM, buildPrompt, reviewWithLlm, withLlmReview } from "./llm.js";
 export {
   matchesAny,
   isCodeFile,

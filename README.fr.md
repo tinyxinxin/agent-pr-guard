@@ -30,9 +30,11 @@ Review order:
 ## Ce qu'il fait
 
 - **Score de risque (0–100) avec justification.** Chemins sensibles, tests manquants, diffs volumineux, changements de dépendances/CI/migrations, code d'authentification, fichiers binaires, trop de fichiers, lignes ajoutées suspectes.
-- **Ordre de revue suggéré.** Classe les fichiers par risque pour qu'un humain regarde `src/auth/session.ts` avant le README.
+- **Ordre de revue suggéré, avec explication par fichier.** Classe les fichiers par risque, et `--explain` indique quelle règle a placé chaque fichier là.
 - **Paquet de preuves.** Un JSON avec la version de l'outil/règles, la décision, les raisons et un digest SHA-256 de la forme de la PR (sans le contenu des fichiers), partageable et reproductible.
-- **GitHub App + CLI.** Mêmes règles dans les deux : exécutez localement avant de pousser, ou laissez l'App commenter la PR et poster un check run.
+- **Cinq packs de règles par framework.** `node`, `python`, `go`, `java`, `iac` ajoutent des chemins sensibles et motifs de tests propres à la stack ; activer avec `packs: [node, python]`.
+- **Revue assistée par modèle optionnelle (désactivée par défaut).** `--llm` demande un second avis à un endpoint compatible OpenAI pour les PR à haut risque ; le résultat déterministe reste la référence, et un échec est consigné dans les preuves.
+- **GitHub App + CLI.** Mêmes règles dans les deux : exécutez localement avant de pousser, ou laissez l'App commenter la PR et poster un check run. L'App lit `.agent-pr-guard.yml` du dépôt et ignore les PR en brouillon.
 
 ## Démarrage rapide (CLI)
 
@@ -40,8 +42,14 @@ Review order:
 # depuis un checkout du dépôt, sur le dernier commit
 npx agent-pr-guard check --range HEAD~1..HEAD
 
+# explication par fichier
+npx agent-pr-guard check --range HEAD~1..HEAD --explain
+
 # écrit le paquet de preuves et sort en code non nul (2) si une revue humaine est recommandée
 npx agent-pr-guard check --json --evidence guard-report.json
+
+# optionnel : demander un second avis à un modèle compatible OpenAI pour les PR à haut risque
+npx agent-pr-guard check --range HEAD~1..HEAD --llm
 ```
 
 Codes de sortie : `0` réussi, `2` revue humaine recommandée, `3` bloqué par une règle `blockOn` configurée, `1` erreur d'usage.
@@ -87,6 +95,15 @@ sensitivePaths:
   - "**/auth/**"
   - "**/migrations/**"
 blockOn: []        # ex. [suspicious-content] pour transformer un avertissement en blocage dur
+packs: [node]      # packs de framework : node, python, go, java, iac
+
+# Revue assistée par modèle optionnelle. Désactivée sauf enabled: true ou --llm.
+llm:
+  enabled: false
+  endpoint: https://api.openai.com/v1   # toute URL de base chat completions compatible OpenAI
+  model: gpt-4o-mini
+  apiKeyEnv: AGENT_PR_GUARD_LLM_API_KEY  # la clé reste dans la variable d'environnement
+  minLevel: high                          # n'exécuter qu'à partir de ce niveau de risque
 ```
 
 ## Règles
@@ -105,6 +122,18 @@ blockOn: []        # ex. [suspicious-content] pour transformer un avertissement 
 | `binary-file` | Modifie un fichier binaire non différentiable |
 
 Le risque est une estimation de triage, pas un verdict de correction. Le `blockOn` par défaut est vide : un humain reste responsable de chaque décision de fusion.
+
+### Packs de règles
+
+| Pack | Ajoute des chemins sensibles comme | Ajoute des motifs de tests comme |
+|---|---|---|
+| `node` | `package.json`, lockfiles, `tsconfig*.json`, `vite.config.*` | `*.test.ts`, `*.spec.tsx`, `__tests__/**` |
+| `python` | `pyproject.toml`, `requirements*.txt`, `alembic/**`, `settings.py`, `.env*` | `test_*.py`, `*_test.py`, `conftest.py` |
+| `go` | `go.mod`, `go.sum`, `migrations/**`, `*.sql` | `*_test.go` |
+| `java` | `pom.xml`, `build.gradle*`, `application*.yml`, `src/main/resources/**` | `src/test/**`, `*Test.java` |
+| `iac` | `*.tf`, `*.tfvars`, `helm/**`, `k8s/**`, `Dockerfile*`, `.github/workflows/**` | `tests/**`, `*.test.ts`, `policy/**` |
+
+Les packs n'ajoutent que des chemins et des motifs de tests ; ils ne modifient ni les poids ni les seuils.
 
 ## Structure du dépôt
 

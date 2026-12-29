@@ -4,8 +4,8 @@ import { scoreRisk } from "./risk.js";
 
 export const EVIDENCE_SCHEMA_VERSION = "1.0";
 export const TOOL_NAME = "agent-pr-guard";
-export const TOOL_VERSION = "0.1.0";
-export const RULES_VERSION = "default-2026-12";
+export const TOOL_VERSION = "0.2.0";
+export const RULES_VERSION = "default-2026-12+build2";
 
 /**
  * Computes a stable digest over the PR shape (paths, status, line counts) without

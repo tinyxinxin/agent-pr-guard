@@ -55,6 +55,20 @@ export function renderMarkdown(evidence: Evidence): string {
   }
   lines.push("");
 
+  if (evidence.llmReview) {
+    const lr = evidence.llmReview;
+    lines.push(`### Model-assisted review (${lr.status}${lr.model ? `, ${lr.model}` : ""})`);
+    if (lr.status !== "ok") {
+      lines.push(`- ${lr.reason ?? "not available"}`);
+    } else {
+      if (lr.summary) lines.push(`- ${lr.summary}`);
+      for (const f of lr.findings ?? []) {
+        lines.push(`- \`${f.severity}\` ${f.file ?? "?"}${f.line ? `:${f.line}` : ""} — ${f.note}`);
+      }
+    }
+    lines.push("");
+  }
+
   lines.push("### Evidence");
   lines.push("```json");
   lines.push(JSON.stringify(evidence, null, 2));
@@ -80,5 +94,23 @@ export function renderTerminal(evidence: Evidence): string {
   r.reviewOrder.forEach((entry, i) => lines.push(`  ${String(i + 1).padStart(2, " ")}. ${entry.path}  [${entry.priority}]`));
   lines.push("");
   lines.push(`Evidence digest: ${evidence.inputDigest}`);
+  return lines.join("\n");
+}
+
+export function renderExplain(evidence: Evidence): string {
+  const lines: string[] = ["Per-file explanation:"];
+  const explanations = evidence.risk.fileExplanations ?? [];
+  if (explanations.length === 0) {
+    lines.push("  (no files)");
+    return lines.join("\n");
+  }
+  for (const entry of explanations) {
+    lines.push(`  ${entry.path}  [priority ${entry.priority}]`);
+    if (entry.reasons.length === 0) {
+      lines.push("    - no rule matched; ranked by size only");
+    } else {
+      for (const reason of entry.reasons) lines.push(`    - ${reason.ruleId} (+${reason.weight}): ${reason.message}`);
+    }
+  }
   return lines.join("\n");
 }

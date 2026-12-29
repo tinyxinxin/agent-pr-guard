@@ -30,9 +30,11 @@ Review order:
 ## 何をするか
 
 - **理由付きのリスクスコア（0–100）。** 機密パス、テスト欠落、大きな diff、依存関係/CI/マイグレーション変更、認証コード、バイナリ、大量ファイル、疑わしい追加行。
-- **レビュー順序の提案。** リスク順にファイルを並べ、README より先に `src/auth/session.ts` を見るよう促します。
+- **レビュー順序の提案とファイル別の説明。** リスク順にファイルを並べ、`--explain` が各ファイルがその位置に来た理由を示します。
 - **エビデンスパッケージ。** ツール/ルールのバージョン、判定、理由、PR の形の SHA-256 ダイジェスト（ファイル内容は含まない）を含む JSON。共有・再現可能。
-- **GitHub App + CLI。** 同じルールを使い、プッシュ前にローカルで実行するか、App に PR へコメントさせ check run を投稿させます。
+- **5 つのフレームワーク別ルールパック。** `node`、`python`、`go`、`java`、`iac` がスタック固有の機密パスとテストパターンを追加。`packs: [node, python]` で有効化。
+- **オプションのモデル支援レビュー（既定で無効）。** `--llm` は OpenAI 互換エンドポイントに高リスク PR のセカンドオピニオンを求めます。決定論的な結果は常に残り、失敗はエビデンスに記録されます。
+- **GitHub App + CLI。** 同じルールを使い、プッシュ前にローカルで実行するか、App に PR へコメントさせ check run を投稿させます。App はリポジトリの `.agent-pr-guard.yml` を読み、draft PR をスキップします。
 
 ## クイックスタート（CLI）
 
@@ -40,8 +42,14 @@ Review order:
 # リポジトリのチェックアウトで、直前のコミットに対して実行
 npx agent-pr-guard check --range HEAD~1..HEAD
 
+# ファイル別の説明
+npx agent-pr-guard check --range HEAD~1..HEAD --explain
+
 # エビデンスパッケージを書き出し、人手レビュー推奨時は非ゼロで終了（2）
 npx agent-pr-guard check --json --evidence guard-report.json
+
+# 任意: 高リスク PR に対して OpenAI 互換モデルへセカンドオピニオンを依頼
+npx agent-pr-guard check --range HEAD~1..HEAD --llm
 ```
 
 終了コード：`0` 通過、`2` 人手レビュー推奨、`3` 設定した `blockOn` ルールでブロック、`1` 使い方エラー。
@@ -87,6 +95,15 @@ sensitivePaths:
   - "**/auth/**"
   - "**/migrations/**"
 blockOn: []        # 例: [suspicious-content] で警告をハードブロックに昇格
+packs: [node]      # フレームワークパック: node, python, go, java, iac
+
+# オプションのモデル支援レビュー。enabled: true または --llm で有効。
+llm:
+  enabled: false
+  endpoint: https://api.openai.com/v1   # OpenAI 互換の chat completions ベース URL
+  model: gpt-4o-mini
+  apiKeyEnv: AGENT_PR_GUARD_LLM_API_KEY  # キー自体は環境変数のまま
+  minLevel: high                          # このリスクレベル以上のみ実行
 ```
 
 ## ルール
@@ -105,6 +122,18 @@ blockOn: []        # 例: [suspicious-content] で警告をハードブロック
 | `binary-file` | diff できないバイナリファイルを変更 |
 
 リスクはトリアージの推定であり、正しさの判定ではありません。既定の `blockOn` は空で、マージの責任は常に人間にあります。
+
+### ルールパック
+
+| パック | 追加される機密パス（例） | 追加されるテストパターン（例） |
+|---|---|---|
+| `node` | `package.json`、ロックファイル、`tsconfig*.json`、`vite.config.*` | `*.test.ts`、`*.spec.tsx`、`__tests__/**` |
+| `python` | `pyproject.toml`、`requirements*.txt`、`alembic/**`、`settings.py`、`.env*` | `test_*.py`、`*_test.py`、`conftest.py` |
+| `go` | `go.mod`、`go.sum`、`migrations/**`、`*.sql` | `*_test.go` |
+| `java` | `pom.xml`、`build.gradle*`、`application*.yml`、`src/main/resources/**` | `src/test/**`、`*Test.java` |
+| `iac` | `*.tf`、`*.tfvars`、`helm/**`、`k8s/**`、`Dockerfile*`、`.github/workflows/**` | `tests/**`、`*.test.ts`、`policy/**` |
+
+パックはパスとテストパターンのみを追加し、重みや閾値は変更しません。
 
 ## リポジトリ構成
 

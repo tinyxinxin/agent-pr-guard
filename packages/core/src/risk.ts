@@ -239,7 +239,12 @@ export function scoreRisk(pr: PullRequestContext, ctx?: RuleContext): RiskResult
   const reviewOrder = context.pr.files
     .map((f) => ({ path: f.path, priority: reviewPriority(f, context, allBumps) }))
     .sort((a, b) => b.priority - a.priority || a.path.localeCompare(b.path));
-  return { score, level, reasons, reviewOrder, agentAuthored: context.agentAuthored };
+  const fileExplanations = reviewOrder.map((entry) => ({
+    path: entry.path,
+    priority: entry.priority,
+    reasons: reasons.filter((reason) => (reason.files ?? []).includes(entry.path))
+  }));
+  return { score, level, reasons, reviewOrder, fileExplanations, agentAuthored: context.agentAuthored };
 }
 
 function defaultConfigFor(_pr: PullRequestContext): GuardConfig {

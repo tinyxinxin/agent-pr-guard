@@ -28,3 +28,6 @@
 - `GET /health` → `{"ok":true,...}` for liveness checks.
 - If a PR has more than 30 pages × 100 files, the scan truncates; open an issue if that matters to you.
 - The App does not persist any repository data.
+- The App reads `.agent-pr-guard.yml` from the repository at the PR head SHA and falls back to defaults when it is missing or invalid.
+- Draft PRs are skipped; the check runs when the PR is opened, pushed to, reopened or marked ready for review.
+- Model-assisted review is off unless `llm.enabled: true` in the repo config or `AGENT_PR_GUARD_LLM_ENABLED=true` in the App environment. A failed model call is recorded in the evidence and never blocks the deterministic result.

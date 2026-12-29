@@ -10,5 +10,18 @@ sensitivePaths:
   - "**/auth/**"
   - "**/migrations/**"
   - "**/.github/workflows/**"
+
+# Framework packs add stack-specific sensitive paths and test patterns.
+packs: [node]
+
 # Turn a triggered rule into a hard block instead of a recommendation.
 blockOn: []
+
+# Optional model-assisted review. Disabled unless enabled: true (or --llm).
+# The API key stays in the environment variable named here.
+llm:
+  enabled: false
+  endpoint: https://api.openai.com/v1
+  model: gpt-4o-mini
+  apiKeyEnv: AGENT_PR_GUARD_LLM_API_KEY
+  minLevel: high

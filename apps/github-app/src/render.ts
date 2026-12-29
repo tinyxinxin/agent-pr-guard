@@ -32,6 +32,16 @@ export function renderMarkdownForGitHub(evidence: Evidence): string {
   lines.push("");
   lines.push("</details>");
   lines.push("");
+  if (evidence.llmReview) {
+    const lr = evidence.llmReview;
+    lines.push(`**Model-assisted review** (${lr.status}${lr.model ? `, ${lr.model}` : ""})`);
+    if (lr.status !== "ok") lines.push(`- ${lr.reason ?? "not available"}`);
+    else {
+      if (lr.summary) lines.push(`- ${lr.summary}`);
+      for (const f of lr.findings ?? []) lines.push(`- ${f.file ?? "?"}${f.line ? `:${f.line}` : ""} — ${f.note}`);
+    }
+    lines.push("");
+  }
   lines.push("> Risk is a triage estimate, not a correctness verdict. A human remains responsible for the merge decision.");
   return lines.join("\n");
 }

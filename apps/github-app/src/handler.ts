@@ -2,8 +2,9 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { createAppAuth } from "@octokit/auth-app";
 import { Octokit } from "@octokit/rest";
-import { analyze, buildEvidence } from "@agent-pr-guard/core";
-import type { ChangedFile, Evidence, GuardResult, PullRequestContext } from "@agent-pr-guard/core";
+import { parse } from "yaml";
+import { analyze, buildEvidence, DEFAULT_CONFIG, parseConfigObject, withLlmReview } from "@agent-pr-guard/core";
+import type { ChangedFile, Evidence, GuardConfig, GuardResult, PullRequestContext } from "@agent-pr-guard/core";
 import { renderMarkdownForGitHub } from "./render.js";
 
 export interface AppEnv {
@@ -48,6 +49,7 @@ export interface PullRequestWebhook {
     number: number;
     title: string;
     body: string | null;
+    draft?: boolean;
     user: { login: string; type?: string } | null;
     base: { ref: string; sha: string };
     head: { ref: string; sha: string };
@@ -95,6 +97,24 @@ export async function listAllFiles(octokit: Octokit, owner: string, repo: string
   return files;
 }
 
+/**
+ * Reads `.agent-pr-guard.yml` from the repository (at the PR head SHA) and falls
+ * back to defaults when the file is absent or cannot be parsed.
+ */
+export async function loadRepoConfig(octokit: Octokit, owner: string, repo: string, ref: string): Promise<GuardConfig> {
+  for (const path of [".agent-pr-guard.yml", ".agent-pr-guard.yaml"]) {
+    try {
+      const { data } = await octokit.rest.repos.getContent({ owner, repo, path, ref });
+      if (Array.isArray(data) || data.type !== "file" || typeof data.content !== "string") continue;
+      const raw = parse(Buffer.from(data.content, "base64").toString("utf8"));
+      return parseConfigObject(raw);
+    } catch {
+      // file missing or unparsable: try next candidate / defaults
+    }
+  }
+  return DEFAULT_CONFIG;
+}
+
 export interface ProcessResult {
   evidence: Evidence;
   result: GuardResult;
@@ -113,8 +133,13 @@ export async function processPullRequest(
   const pullNumber = event.pull_request.number;
   const files = await listAllFiles(octokit, owner, repo, pullNumber);
   const context = contextFromPull(event.pull_request, files);
-  const result = analyze(context);
-  const evidence = buildEvidence(context, result);
+  const config = await loadRepoConfig(octokit, owner, repo, event.pull_request.head.sha);
+  if (process.env.AGENT_PR_GUARD_LLM_ENABLED === "true") {
+    config.llm = { ...(config.llm ?? {}), enabled: true };
+  }
+  const result = analyze(context, config);
+  let evidence = buildEvidence(context, result);
+  evidence = await withLlmReview(evidence, context, config);
   const body = renderMarkdownForGitHub(evidence);
 
   let checkRunId: number | undefined;
@@ -152,6 +177,7 @@ export async function processPullRequest(
 export async function handleWebhook(eventName: string | undefined, payload: PullRequestWebhook, env: AppEnv): Promise<{ handled: boolean; name?: string; result?: string }> {
   if (eventName !== "pull_request") return { handled: false };
   if (!["opened", "synchronize", "reopened", "ready_for_review"].includes(payload.action)) return { handled: false };
+  if (payload.pull_request.draft) return { handled: false };
   const installationId = payload.installation?.id;
   if (!installationId) return { handled: false };
   const octokit = await appOctokit(installationId, env);

@@ -30,9 +30,11 @@ Review order:
 ## Was es tut
 
 - **Risikobewertung (0–100) mit Begründung.** Sensible Pfade, fehlende Tests, große Diffs, Abhängigkeits-/CI-/Migrationsänderungen, Auth-Code, Binärdateien, zu viele Dateien, verdächtige hinzugefügte Zeilen.
-- **Empfohlene Review-Reihenfolge.** Ordnet Dateien nach Risiko, damit ein Mensch zuerst `src/auth/session.ts` ansieht und nicht die README.
+- **Empfohlene Review-Reihenfolge mit Erklärung pro Datei.** Ordnet Dateien nach Risiko, und `--explain` sagt, welche Regel jede Datei dorthin brachte.
 - **Evidenzpaket.** Ein JSON mit Tool-/Regelversion, Entscheidung, Gründen und einem SHA-256-Digest der PR-Form (ohne Dateiinhalte), teilbar und reproduzierbar.
-- **GitHub App + CLI.** Dieselben Regeln in beiden: lokal vor dem Push ausführen oder die App den PR kommentieren und einen Check Run posten lassen.
+- **Fünf Framework-Regelpakete.** `node`, `python`, `go`, `java`, `iac` ergänzen stack-spezifische sensible Pfade und Testmuster; aktiv mit `packs: [node, python]`.
+- **Optionale modellgestützte Prüfung (standardmäßig aus).** `--llm` fragt einen OpenAI-kompatiblen Endpoint um eine zweite Meinung zu High-Risk-PRs; das deterministische Ergebnis bleibt bestehen, Fehler werden in der Evidenz festgehalten.
+- **GitHub App + CLI.** Dieselben Regeln in beiden: lokal vor dem Push ausführen oder die App den PR kommentieren und einen Check Run posten lassen. Die App liest `.agent-pr-guard.yml` aus dem Repo und überspringt Draft-PRs.
 
 ## Schnellstart (CLI)
 
@@ -40,8 +42,14 @@ Review order:
 # in einem Repo-Checkout, gegen den letzten Commit
 npx agent-pr-guard check --range HEAD~1..HEAD
 
+# Erklärung pro Datei
+npx agent-pr-guard check --range HEAD~1..HEAD --explain
+
 # Evidenzpaket schreiben; Exit-Code ungleich null (2), wenn ein menschliches Review empfohlen wird
 npx agent-pr-guard check --json --evidence guard-report.json
+
+# optional: OpenAI-kompatibles Modell um eine zweite Meinung zu High-Risk-PRs bitten
+npx agent-pr-guard check --range HEAD~1..HEAD --llm
 ```
 
 Exit-Codes: `0` bestanden, `2` menschliches Review empfohlen, `3` durch eine konfigurierte `blockOn`-Regel blockiert, `1` Nutzungsfehler.
@@ -87,6 +95,15 @@ sensitivePaths:
   - "**/auth/**"
   - "**/migrations/**"
 blockOn: []        # z. B. [suspicious-content], um eine Warnung zu einem harten Block zu machen
+packs: [node]      # Framework-Pakete: node, python, go, java, iac
+
+# Optionale modellgestützte Prüfung. Nur mit enabled: true oder --llm aktiv.
+llm:
+  enabled: false
+  endpoint: https://api.openai.com/v1   # beliebige OpenAI-kompatible chat-completions-Basis-URL
+  model: gpt-4o-mini
+  apiKeyEnv: AGENT_PR_GUARD_LLM_API_KEY  # der Schlüssel bleibt in der Umgebungsvariable
+  minLevel: high                          # nur ab diesem Risikolevel ausführen
 ```
 
 ## Regeln
@@ -105,6 +122,18 @@ blockOn: []        # z. B. [suspicious-content], um eine Warnung zu einem harten
 | `binary-file` | Binärdatei ohne verwertbaren Diff geändert |
 
 Risiko ist eine Triage-Schätzung, kein Korrektheitsurteil. Standard-`blockOn` ist leer: Ein Mensch bleibt für jede Merge-Entscheidung verantwortlich.
+
+### Regelpakete
+
+| Paket | Ergänzt sensible Pfade wie | Ergänzt Testmuster wie |
+|---|---|---|
+| `node` | `package.json`, Lockfiles, `tsconfig*.json`, `vite.config.*` | `*.test.ts`, `*.spec.tsx`, `__tests__/**` |
+| `python` | `pyproject.toml`, `requirements*.txt`, `alembic/**`, `settings.py`, `.env*` | `test_*.py`, `*_test.py`, `conftest.py` |
+| `go` | `go.mod`, `go.sum`, `migrations/**`, `*.sql` | `*_test.go` |
+| `java` | `pom.xml`, `build.gradle*`, `application*.yml`, `src/main/resources/**` | `src/test/**`, `*Test.java` |
+| `iac` | `*.tf`, `*.tfvars`, `helm/**`, `k8s/**`, `Dockerfile*`, `.github/workflows/**` | `tests/**`, `*.test.ts`, `policy/**` |
+
+Pakete ergänzen nur Pfade und Testmuster; Gewichte und Schwellenwerte bleiben unverändert.
 
 ## Repository-Struktur
 

@@ -1,7 +1,7 @@
 {
   "name": "agent-pr-guard-workspace",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Risk-tiered, evidence-first guard for AI-generated pull requests",
   "license": "Apache-2.0",
   "packageManager": "pnpm@10.34.9",

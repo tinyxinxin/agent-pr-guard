@@ -44,7 +44,15 @@ export interface RiskResult {
   reasons: RiskReason[];
   /** Files ordered by descending review priority. */
   reviewOrder: Array<{ path: string; priority: number }>;
+  /** Per-file explanation of why the file was ranked and which rules matched it. */
+  fileExplanations: FileExplanation[];
   agentAuthored: boolean;
+}
+
+export interface FileExplanation {
+  path: string;
+  priority: number;
+  reasons: RiskReason[];
 }
 
 export interface Finding {
@@ -83,6 +91,39 @@ export interface GuardConfig {
   maxFiles: number;
   /** Rule ids that produce a hard "block" when triggered. Empty by default. */
   blockOn: string[];
+  /** Optional framework packs whose paths are merged into the defaults. */
+  packs?: string[];
+  /** Optional model-assisted review. Disabled by default. */
+  llm?: LlmConfig;
+}
+
+export interface LlmConfig {
+  enabled: boolean;
+  /** OpenAI-compatible chat completions base URL, e.g. https://api.openai.com/v1 */
+  endpoint?: string;
+  model?: string;
+  /** Name of the environment variable that holds the API key. */
+  apiKeyEnv?: string;
+  /** Only run the model on PRs at or above this risk level. */
+  minLevel?: "medium" | "high";
+  maxFiles?: number;
+  timeoutMs?: number;
+}
+
+export interface LlmFinding {
+  file?: string;
+  line?: number;
+  note: string;
+  severity: "info" | "warning";
+}
+
+export interface LlmReview {
+  status: "ok" | "skipped" | "error";
+  model?: string;
+  summary?: string;
+  findings?: LlmFinding[];
+  /** Why the review was skipped or failed (never a stack trace). */
+  reason?: string;
 }
 
 export interface Evidence {
@@ -103,4 +144,6 @@ export interface Evidence {
   requiresHumanReview: boolean;
   /** SHA-256 of the normalized changed-file list, without file contents. */
   inputDigest: string;
+  /** Optional model-assisted review, present only when explicitly enabled. */
+  llmReview?: LlmReview;
 }
