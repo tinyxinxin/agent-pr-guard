@@ -7,9 +7,15 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 function input(name, fallback) {
-  const key = `INPUT_${name.toUpperCase().replace(/-/g, "_")}`;
-  const v = process.env[key];
-  return v === undefined || v === "" ? fallback : v;
+  // GitHub Actions exposes inputs as INPUT_<NAME> with spaces replaced by "_",
+  // keeping hyphens (INPUT_FAIL-ON), while some docs/tools use underscores.
+  const upper = name.toUpperCase();
+  const keys = [`INPUT_${upper}`, `INPUT_${upper.replace(/-/g, "_")}`];
+  for (const key of keys) {
+    const v = process.env[key];
+    if (v !== undefined && v !== "") return v;
+  }
+  return fallback;
 }
 
 function ensureBuilt(cli) {
