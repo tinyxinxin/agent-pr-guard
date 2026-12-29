@@ -3,9 +3,10 @@ import { readFile } from "node:fs/promises";
 import { createAppAuth } from "@octokit/auth-app";
 import { Octokit } from "@octokit/rest";
 import { parse } from "yaml";
-import { analyze, buildEvidence, DEFAULT_CONFIG, parseConfigObject, withLlmReview } from "@agent-pr-guard/core";
+import { analyze, buildEvidence, DEFAULT_CONFIG, parseConfigObject, scanSuspicious, withLlmReview } from "@agent-pr-guard/core";
 import type { ChangedFile, Evidence, GuardConfig, GuardResult, PullRequestContext } from "@agent-pr-guard/core";
 import { renderMarkdownForGitHub } from "./render.js";
+import { toInlineComments, type InlineComment } from "./inline.js";
 
 export interface AppEnv {
   appId: string;
@@ -120,7 +121,15 @@ export interface ProcessResult {
   result: GuardResult;
   commentId?: number;
   checkRunId?: number;
+  inlineComments?: number;
   skipped?: string;
+}
+
+/** Builds inline comments from the same file records that were analyzed. */
+export function inlineCommentsFor(context: PullRequestContext): InlineComment[] {
+  return toInlineComments(
+    context.files.map((f) => ({ path: f.path, hits: scanSuspicious(f.patch) }))
+  );
 }
 
 export async function processPullRequest(
@@ -144,6 +153,7 @@ export async function processPullRequest(
 
   let checkRunId: number | undefined;
   let commentId: number | undefined;
+  let inlineCount = 0;
   if (options.comment) {
     const check = await octokit.rest.checks.create({
       owner,
@@ -169,9 +179,32 @@ export async function processPullRequest(
       const created = await octokit.rest.issues.createComment({ owner, repo, issue_number: pullNumber, body: `${marker}\n${body}` });
       commentId = created.data.id;
     }
+
+    // Inline comments for suspicious added lines (best effort; review-comment
+    // permissions may be absent, so failures never break the summary comment).
+    if (process.env.AGENT_PR_GUARD_INLINE_COMMENTS !== "false") {
+      const inline = inlineCommentsFor(context);
+      for (const c of inline.slice(0, 20)) {
+        try {
+          await octokit.rest.pulls.createReviewComment({
+            owner,
+            repo,
+            pull_number: pullNumber,
+            commit_id: event.pull_request.head.sha,
+            path: c.file,
+            line: c.line,
+            side: "RIGHT",
+            body: c.body
+          });
+          inlineCount++;
+        } catch {
+          // skip lines GitHub rejects (e.g. truncated patch, file removed)
+        }
+      }
+    }
   }
 
-  return { evidence, result, commentId, checkRunId };
+  return { evidence, result, commentId, checkRunId, inlineComments: inlineCount };
 }
 
 export async function handleWebhook(eventName: string | undefined, payload: PullRequestWebhook, env: AppEnv): Promise<{ handled: boolean; name?: string; result?: string }> {
@@ -185,7 +218,7 @@ export async function handleWebhook(eventName: string | undefined, payload: Pull
   return {
     handled: true,
     name: res.evidence.tool.name,
-    result: JSON.stringify({ decision: res.result.decision, score: res.evidence.risk.score })
+    result: JSON.stringify({ decision: res.result.decision, score: res.evidence.risk.score, inlineComments: res.inlineComments ?? 0 })
   };
 }
 

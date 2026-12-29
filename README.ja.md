@@ -61,9 +61,10 @@ App をリポジトリに追加すると、`pull_request` イベント（`opened
 1. PR のファイル一覧を取得、
 2. 同じルールを実行、
 3. 要約とエビデンス JSON を含むコメントを投稿/更新、
-4. 完了状態の check run（`success` / `neutral` / `failure`）を作成します。
+4. 完了状態の check run（`success` / `neutral` / `failure`）を作成、
+5. 疑わしい追加行ごとにインラインコメントを投稿（PR あたり最大 20 件、`AGENT_PR_GUARD_INLINE_COMMENTS=false` で無効化）。
 
-必要な App 権限：**Pull requests: read**、**Contents: read**、**Checks: write**、**Issues: write**（コメント用）。イベント：**Pull request**。
+必要な App 権限：**Pull requests: read & write**（インラインコメント）、**Contents: read**、**Checks: write**、**Issues: write**（コメント用）。イベント：**Pull request**。
 
 ### 自分で動かす
 

@@ -1,0 +1,19 @@
+# Minimal deployment for the GitHub App webhook server.
+# Fill GITHUB_APP_ID, GITHUB_PRIVATE_KEY, GITHUB_WEBHOOK_SECRET, then:
+#   docker compose up -d --build
+services:
+  agent-pr-guard:
+    build:
+      context: ../..
+      dockerfile: apps/github-app/Dockerfile
+    ports:
+      - "3000:3000"
+    environment:
+      PORT: "3000"
+      GITHUB_APP_ID: "${GITHUB_APP_ID}"
+      GITHUB_PRIVATE_KEY: "${GITHUB_PRIVATE_KEY}"
+      GITHUB_WEBHOOK_SECRET: "${GITHUB_WEBHOOK_SECRET}"
+      # AGENT_PR_GUARD_LLM_ENABLED: "true"
+      # AGENT_PR_GUARD_LLM_API_KEY: "${AGENT_PR_GUARD_LLM_API_KEY}"
+      # AGENT_PR_GUARD_INLINE_COMMENTS: "true"
+    restart: unless-stopped

@@ -61,9 +61,10 @@ npx agent-pr-guard check --range HEAD~1..HEAD --llm
 1. 拉取 PR 的文件列表，
 2. 运行同一套规则，
 3. 发布/更新一条包含摘要和证据 JSON 的评论，
-4. 创建一个完成态 check run（`success` / `neutral` / `failure`）。
+4. 创建一个完成态 check run（`success` / `neutral` / `failure`），
+5. 对每条命中的可疑新增行发一条行内评论（每个 PR 最多 20 条；设置 `AGENT_PR_GUARD_INLINE_COMMENTS=false` 可关闭）。
 
-所需 App 权限：**Pull requests: read**、**Contents: read**、**Checks: write**、**Issues: write**（用于评论）。事件：**Pull request**。
+所需 App 权限：**Pull requests: read & write**（行内评论）、**Contents: read**、**Checks: write**、**Issues: write**（摘要评论）。事件：**Pull request**。
 
 ### 自己运行
 

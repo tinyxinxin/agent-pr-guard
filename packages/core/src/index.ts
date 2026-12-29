@@ -16,7 +16,8 @@ export {
   isAgentAuthored,
   addedLines,
   scanSuspicious,
-  buildRuleContext
+  buildRuleContext,
+  type SuspiciousHit
 } from "./rules.js";
 export { scoreRisk, isAgentPullRequest } from "./risk.js";
 export { analyze, decide, findingsFor } from "./guard.js";

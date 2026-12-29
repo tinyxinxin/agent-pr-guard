@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.3.0] - 2026-12-29
+
+### Added
+- **Inline review comments** — the GitHub App now posts a review comment on each added line that matches a suspicious pattern (exact new-file line number from the unified-diff hunk), deduplicated per line, capped at 20 per PR. Controlled by `AGENT_PR_GUARD_INLINE_COMMENTS` (default on).
+- **`SuspiciousHit.lineNumber`** — `scanSuspicious` reports the 1-based new-file line number when the patch has hunk headers; plain added-line patches are still scanned but carry no line number.
+- **Packages** — `@agent-pr-guard/github-app`: `Dockerfile`, `docker-compose.yml`, `.dockerignore`.
+- **npm publish script** — `scripts/publish-npm.ps1` (dry-run by default; `-Publish` publishes `@agent-pr-guard/core` then `agent-pr-guard`).
+- **Tests** — GitHub App renderer and inline-comment conversion (5), suspicious-scan line numbers (4).
+
+### Changed
+- Tool version `0.3.0`, rules version `default-2026-12+build3`.
+- `scanSuspicious` no longer scans deleted or context lines when hunk headers are present; patches without hunk headers still scan all added lines for backward compatibility.
+
 ## [0.2.0] - 2026-12-29
 
 ### Added

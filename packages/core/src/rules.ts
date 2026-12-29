@@ -116,15 +116,62 @@ export function addedLines(patch: string | undefined): string[] {
     .map((line) => line.slice(1));
 }
 
-export function scanSuspicious(patch: string | undefined): Array<{ id: string; label: string; line: string }> {
-  const hits: Array<{ id: string; label: string; line: string }> = [];
-  for (const raw of addedLines(patch)) {
-    const line = raw.trim();
-    if (!line || line.length > 600) continue;
-    for (const pattern of SUSPICIOUS_LINE_PATTERNS) {
-      if (pattern.re.test(line)) {
-        hits.push({ id: pattern.id, label: pattern.label, line: line.slice(0, 140) });
+export interface SuspiciousHit {
+  id: string;
+  label: string;
+  line: string;
+  /** 1-based line number in the new version of the file. */
+  lineNumber?: number;
+}
+
+/**
+ * Scans added lines for suspicious patterns. When a unified-diff hunk header is
+ * present, each hit carries the new-file line number so callers can post inline
+ * comments.
+ */
+export function scanSuspicious(patch: string | undefined): SuspiciousHit[] {
+  if (!patch) return [];
+  const hits: SuspiciousHit[] = [];
+
+  // Patches without hunk headers (plain added lines) are still scanned, but
+  // carry no line numbers.
+  if (!/^@@ -\d+(?:,\d+)? \+\d+(?:,\d+)? @@/m.test(patch)) {
+    for (const raw of addedLines(patch)) {
+      const text = raw.trim();
+      if (!text || text.length > 600) continue;
+      for (const pattern of SUSPICIOUS_LINE_PATTERNS) {
+        if (pattern.re.test(text)) hits.push({ id: pattern.id, label: pattern.label, line: text.slice(0, 140) });
       }
+    }
+    return hits;
+  }
+
+  let newLine = 0;
+  let inHunk = false;
+  for (const raw of patch.split("\n")) {
+    const header = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(raw);
+    if (header) {
+      newLine = Number(header[1]);
+      inHunk = true;
+      continue;
+    }
+    if (!inHunk) continue;
+    if (raw.startsWith("+") && !raw.startsWith("+++")) {
+      const text = raw.slice(1).trim();
+      if (text && text.length <= 600) {
+        for (const pattern of SUSPICIOUS_LINE_PATTERNS) {
+          if (pattern.re.test(text)) {
+            hits.push({ id: pattern.id, label: pattern.label, line: text.slice(0, 140), lineNumber: newLine });
+          }
+        }
+      }
+      newLine++;
+    } else if (raw.startsWith("+") && raw.startsWith("+++")) {
+      // file header, ignore
+    } else if (raw.startsWith("-")) {
+      // deletion: new-file counter does not advance
+    } else if (raw.startsWith(" ")) {
+      newLine++;
     }
   }
   return hits;

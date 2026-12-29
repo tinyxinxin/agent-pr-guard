@@ -61,9 +61,10 @@ Ajoutez l'App à un dépôt ; elle réagit aux événements `pull_request` (`ope
 1. récupère les fichiers de la PR,
 2. exécute les mêmes règles,
 3. poste/met à jour un commentaire contenant le résumé et le JSON de preuves,
-4. crée un check run terminé (`success` / `neutral` / `failure`).
+4. crée un check run terminé (`success` / `neutral` / `failure`),
+5. poste un commentaire en ligne sur chaque ligne ajoutée suspecte (max. 20 par PR ; `AGENT_PR_GUARD_INLINE_COMMENTS=false` désactive cela).
 
-Permissions requises pour l'App : **Pull requests: read**, **Contents: read**, **Checks: write**, **Issues: write** (pour le commentaire). Événement : **Pull request**.
+Permissions requises pour l'App : **Pull requests: read & write** (commentaires en ligne), **Contents: read**, **Checks: write**, **Issues: write** (pour le commentaire). Événement : **Pull request**.
 
 ### L'exécuter vous-même
 

@@ -7,8 +7,8 @@
    - **Webhook secret:** generate a random string and put it in `GITHUB_WEBHOOK_SECRET`.
 3. Permissions:
    - Repository → **Checks:** Read & write
-   - Repository → **Issues:** Read & write (used for the PR comment)
-   - Repository → **Pull requests:** Read-only
+   - Repository → **Issues:** Read & write (used for the PR summary comment)
+   - Repository → **Pull requests:** Read & write (inline review comments on suspicious added lines)
    - Repository → **Contents:** Read-only
 4. Subscribe to events: **Pull request**.
 5. After creating the App, click **Generate a private key** and download the `.pem`.

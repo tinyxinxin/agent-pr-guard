@@ -61,9 +61,10 @@ Füge die App einem Repository hinzu; sie reagiert auf `pull_request`-Events (`o
 1. lädt die PR-Dateien,
 2. führt dieselben Regeln aus,
 3. postet/aktualisiert einen Kommentar mit Zusammenfassung und Evidenz-JSON,
-4. erstellt einen abgeschlossenen Check Run (`success` / `neutral` / `failure`).
+4. erstellt einen abgeschlossenen Check Run (`success` / `neutral` / `failure`),
+5. postet einen Inline-Kommentar zu jeder verdächtigen hinzugefügten Zeile (max. 20 pro PR; `AGENT_PR_GUARD_INLINE_COMMENTS=false` deaktiviert das).
 
-Benötigte App-Berechtigungen: **Pull requests: read**, **Contents: read**, **Checks: write**, **Issues: write** (für den Kommentar). Events: **Pull request**.
+Benötigte App-Berechtigungen: **Pull requests: read & write** (Inline-Kommentare), **Contents: read**, **Checks: write**, **Issues: write** (für den Kommentar). Events: **Pull request**.
 
 ### Selbst betreiben
 

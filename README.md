@@ -61,9 +61,10 @@ Add the App to a repository; it reacts to `pull_request` events (`opened`, `sync
 1. fetches the PR files,
 2. runs the same rules,
 3. posts/updates one comment containing the summary and the evidence JSON,
-4. creates a completion check run (`success` / `neutral` / `failure`).
+4. creates a completion check run (`success` / `neutral` / `failure`),
+5. posts an inline review comment on each suspicious added line (up to 20 per PR; set `AGENT_PR_GUARD_INLINE_COMMENTS=false` to disable).
 
-Required App permissions: **Pull requests: read**, **Contents: read**, **Checks: write**, **Issues: write** (for the comment). Events: **Pull request**.
+Required App permissions: **Pull requests: read & write** (inline comments), **Contents: read**, **Checks: write**, **Issues: write** (for the summary comment). Events: **Pull request**.
 
 ### Run it yourself
 

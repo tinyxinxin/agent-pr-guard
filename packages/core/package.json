@@ -1,6 +1,6 @@
 {
   "name": "@agent-pr-guard/core",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Risk scoring, deterministic checks and evidence formatting for agent-authored pull requests",
   "license": "Apache-2.0",
   "type": "module",
