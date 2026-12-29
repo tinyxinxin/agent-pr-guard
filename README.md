@@ -50,9 +50,47 @@ npx agent-pr-guard check --json --evidence guard-report.json
 
 # optional: ask an OpenAI-compatible model for a second opinion on high-risk PRs
 npx agent-pr-guard check --range HEAD~1..HEAD --llm
+
+# write SARIF 2.1.0 for GitHub code scanning; --fail-on block lets review-only PRs pass
+npx agent-pr-guard check --range HEAD~1..HEAD --sarif agent-pr-guard.sarif --fail-on block
+
+# scaffold a config, or list the rules with their current weights
+npx agent-pr-guard init
+npx agent-pr-guard rules
 ```
 
-Exit codes: `0` pass, `2` human review recommended, `3` blocked by a configured `blockOn` rule, `1` usage error.
+Exit codes: `0` pass, `2` human review recommended, `3` blocked by a configured `blockOn` rule, `1` usage error. With `--fail-on block`, exit code `2` is suppressed and only a configured `blockOn` rule fails the run.
+
+## GitHub Action
+
+```yaml
+name: agent-pr-guard
+on: pull_request
+
+permissions:
+  contents: read
+  security-events: write   # only needed for upload-sarif
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: tinyxinxin/agent-pr-guard@main
+        id: guard
+        with:
+          range: origin/${{ github.base_ref }}...HEAD
+          fail-on: review
+          sarif: agent-pr-guard.sarif
+      - run: echo "decision=${{ steps.guard.outputs.decision }} score=${{ steps.guard.outputs.score }}"
+      - uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: agent-pr-guard.sarif
+```
+
+Inputs: `range`, `config`, `fail-on` (`review` | `block`), `evidence`, `sarif`. Outputs: `decision`, `score`, `level`. To upload the SARIF report to code scanning, add `github/codeql-action/upload-sarif@v3` after this step (needs `permissions: security-events: write`).
 
 ## GitHub App
 

@@ -10,6 +10,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
@@ -19,3 +21,16 @@ jobs:
       - run: pnpm -r build
       - run: pnpm -r typecheck
       - run: pnpm test
+      - name: Run the guard action against this change
+        uses: ./
+        with:
+          range: HEAD~1..HEAD
+          fail-on: block
+          evidence: guard-evidence.json
+          sarif: guard.sarif
+      - uses: actions/upload-artifact@v4
+        with:
+          name: guard-evidence
+          path: |
+            guard-evidence.json
+            guard.sarif

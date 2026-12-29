@@ -1,0 +1,43 @@
+name: "agent-pr-guard"
+description: "Risk-tiered, evidence-first guard for AI-generated pull requests"
+author: "tinyxinxin"
+branding:
+  icon: "shield"
+  color: "blue"
+
+inputs:
+  range:
+    description: "Git revision range to analyze"
+    required: false
+    default: "HEAD~1..HEAD"
+  config:
+    description: "Path to the YAML config file"
+    required: false
+    default: ""
+  fail-on:
+    description: "Lowest decision that fails the step: review or block"
+    required: false
+    default: "review"
+  evidence:
+    description: "Write the evidence JSON to this path"
+    required: false
+    default: "agent-pr-guard-evidence.json"
+  sarif:
+    description: "Write a SARIF 2.1.0 report to this path (empty to disable)"
+    required: false
+    default: "agent-pr-guard.sarif"
+
+outputs:
+  decision:
+    description: "pass, review or block"
+    value: ${{ steps.guard.outputs.decision }}
+  score:
+    description: "Risk score 0-100"
+    value: ${{ steps.guard.outputs.score }}
+  level:
+    description: "low, medium or high"
+    value: ${{ steps.guard.outputs.level }}
+
+runs:
+  using: "node20"
+  main: "action/action.cjs"

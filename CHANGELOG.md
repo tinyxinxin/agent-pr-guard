@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.4.0] - 2026-12-29
+
+### Added
+- **`agent-pr-guard init`** — writes a starter `.agent-pr-guard.yml` (`--force` to overwrite).
+- **`agent-pr-guard rules`** — prints the rule catalogue (id, weight, severity, description) for the current config.
+- **`--sarif <file>`** — writes a SARIF 2.1.0 report for GitHub code scanning; rule metadata comes from `RULE_META`.
+- **`--fail-on <review|block>`** — `block` lets CI pass even when human review is recommended.
+- **GitHub Action** (`action.yml` + `action/action.cjs`): runs `check`, writes evidence + SARIF, exposes `decision`, `score`, `level` outputs; builds its own workspace if `dist` is absent.
+
+### Changed
+- Tool version `0.4.0`, rules version `default-2026-12+build4`.
+- Exported `RULE_META`, `ruleWeight`, `toSarif` from `@agent-pr-guard/core`.
+- Tests: 47 (added SARIF + rule metadata tests).
+
 ## [0.3.0] - 2026-12-29
 
 ### Added

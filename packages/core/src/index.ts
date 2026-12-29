@@ -22,3 +22,5 @@ export {
 export { scoreRisk, isAgentPullRequest } from "./risk.js";
 export { analyze, decide, findingsFor } from "./guard.js";
 export { buildEvidence, evidenceFor, inputDigest, EVIDENCE_SCHEMA_VERSION, TOOL_NAME, TOOL_VERSION, RULES_VERSION } from "./evidence.js";
+export { RULE_META, ruleWeight, type RuleMeta } from "./rules-meta.js";
+export { toSarif } from "./sarif.js";

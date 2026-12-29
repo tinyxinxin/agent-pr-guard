@@ -1,4 +1,4 @@
-import type { Evidence, GuardResult, RiskLevel } from "@agent-pr-guard/core";
+import type { Evidence, GuardConfig, GuardResult, RiskLevel, RuleMeta } from "@agent-pr-guard/core";
 
 const LEVEL_LABEL: Record<RiskLevel, string> = {
   low: "LOW",
@@ -112,5 +112,22 @@ export function renderExplain(evidence: Evidence): string {
       for (const reason of entry.reasons) lines.push(`    - ${reason.ruleId} (+${reason.weight}): ${reason.message}`);
     }
   }
+  return lines.join("\n");
+}
+
+export function renderRules(config: GuardConfig, meta: RuleMeta[]): string {
+  const lines: string[] = [];
+  lines.push("Rule catalogue (current configuration):");
+  lines.push("");
+  for (const m of meta) {
+    const weight = m.weightKey ? (config.weights[m.weightKey] as number) : 0;
+    lines.push(`  ${m.id.padEnd(20)} +${String(weight).padEnd(3)} [${m.defaultSeverity}]`);
+    lines.push(`  ${"".padEnd(20)} ${m.title}`);
+    lines.push(`  ${"".padEnd(20)} ${m.description}`);
+    lines.push("");
+  }
+  lines.push(`Thresholds: medium >= ${config.thresholds.medium}, high >= ${config.thresholds.high}`);
+  lines.push(`blockOn: ${config.blockOn.length > 0 ? config.blockOn.join(", ") : "(none)"}`);
+  lines.push(`packs: ${config.packs && config.packs.length > 0 ? config.packs.join(", ") : "(none)"}`);
   return lines.join("\n");
 }
