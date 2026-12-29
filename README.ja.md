@@ -1,42 +1,58 @@
-# agent-pr-guard
+<h1 align="center">agent-pr-guard</h1>
 
-[English](README.md) | [简体中文](README.zh-CN.md) | **日本語** | [Deutsch](README.de.md) | [Français](README.fr.md)
+<p align="center">
+  <strong>AI が生成した Pull Request のための、リスク段階付けとエビデンス優先のガード。</strong><br/>
+  説明可能なルールで各 PR を採点し、レビュー順序を提示し、検証可能なエビデンスパッケージを出力します — モデルは呼ばず、ソースは保存せず、CI も置き換えません。
+</p>
 
-**AI が生成した Pull Request のための、リスク段階付けとエビデンス優先のガード。**
+<p align="center">
+  <a href="#quick-start"><strong>クイックスタート</strong></a>
+  &nbsp; · &nbsp;
+  <a href="#github-action"><strong>GitHub Action</strong></a>
+  &nbsp; · &nbsp;
+  <a href="#github-app"><strong>GitHub App</strong></a>
+  &nbsp; · &nbsp;
+  <a href="#configuration"><strong>設定</strong></a>
+  &nbsp; · &nbsp;
+  <a href="#rules"><strong>ルール</strong></a>
+</p>
 
-Pull Request の diff を読み、説明可能なルールでリスクを採点し、レビュー順序を提案し、検証可能なエビデンスパッケージを出力します——モデルは呼ばず、ソースは保存せず、CI も置き換えません。
+<p align="center">
+  <a href="https://github.com/tinyxinxin/agent-pr-guard/releases/latest"><img src="https://img.shields.io/github/v/release/tinyxinxin/agent-pr-guard?color=2f81f7" alt="最新リリース"></a>
+  <a href="https://github.com/tinyxinxin/agent-pr-guard/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue.svg" alt="ライセンス"></a>
+  <a href="https://github.com/tinyxinxin/agent-pr-guard"><img src="https://img.shields.io/badge/Node.js-20%2B-5fa04e.svg" alt="Node.js"></a>
+  <a href="https://github.com/tinyxinxin/agent-pr-guard/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/tinyxinxin/agent-pr-guard/ci.yml?branch=main&label=CI" alt="CI"></a>
+  <a href="https://github.com/tinyxinxin/agent-pr-guard/stargazers"><img src="https://img.shields.io/github/stars/tinyxinxin/agent-pr-guard?color=yellow" alt="スター数"></a>
+</p>
 
-```
-agent-pr-guard  risk 78/100 (HIGH)  decision=review
+---
 
-Reasons:
-  +18  suspicious-content: Added lines contain suspicious pattern(s): calls eval [src/auth/session.ts]
-  +16  auth-change: Changes auth/access-control code (src/auth/session.ts)
-  +14  migration-change: Changes database migration or schema (db/migrations/001.sql)
-  +14  sensitive-path: Touches 2 sensitive path(s) (db/migrations/001.sql, src/auth/session.ts)
-  +16  missing-tests: Changes 2 code file(s) but no tests
+<p align="center">AI エージェントは今や Pull Request の大きな割合を開いていますが、レビューキューとインシデントの増え方はレビュー能力を上回っています。agent-pr-guard は diff を読み、確定的で再現可能なルールでリスクを採点し、先に見るべきファイルを示し、検証可能なエビデンスパッケージを書き出します。</p>
 
-Review order:
-   1. src/auth/session.ts  [33]
-   2. db/migrations/001.sql  [29]
-```
+<p align="center">
+  <a href="./README.md">English</a> ·
+  <a href="./README.zh-CN.md">简体中文</a> ·
+  <a href="./README.ja.md">日本語</a> ·
+  <a href="./README.de.md">Deutsch</a> ·
+  <a href="./README.fr.md">Français</a>
+</p>
 
-## なぜ
+<p align="center">
+  <img src="./docs/assets/guard-demo.png" alt="agent-pr-guard のターミナル出力" width="720">
+</p>
 
-- AI エージェントが開く Pull Request の割合は大きく増え、レビューキューとインシデントの増え方はレビュー能力を上回っています。
-- 既存の AI レビューアは「どこが怪しいか」を確率的な文章で答えます。**agent-pr-guard が答えるのは「この PR をどれだけ慎重にレビューすべきか、その根拠は何か」**——確定的で再現可能なルールで。
-- デフォルトではブロックしません。`blockOn` ルールを自分で有効にします。それ以外は提案と成果物のみです。
+## 主な機能
 
-## 何をするか
+1. 🧮 **理由付きのリスクスコア（0–100）。** 10 本の決定論的ルールが、機密パス、テスト欠落、大きな diff、依存関係/CI/マイグレーション変更、認証コード、バイナリ、大量ファイル、疑わしい追加行をカバーします。
+2. 🗂️ **レビュー順序の提案とファイル別の説明。** `--explain` が各ファイルがその位置に来た理由を示します。README より先に `src/auth/session.ts` を見るよう促します。
+3. 🧾 **エビデンスパッケージ。** ツール/ルールバージョン、判定、理由、PR の形の SHA-256 ダイジェストを含む JSON。ファイル内容は含みません。
+4. 🧩 **5 つのフレームワーク別ルールパック。** `node`、`python`、`go`、`java`、`iac` がスタック固有の機密パスとテストパターンを追加。
+5. 🤖 **オプションのモデル支援レビュー。** 既定で無効。`--llm` は OpenAI 互換エンドポイントに高リスク PR のセカンドオピニオンを求めます。決定論的な結果は常に残ります。
+6. 🐙 **GitHub App + GitHub Action + CLI。** どこでも同じルール：プッシュ前にローカルで実行、CI で PR をゲート、または App にコメント・check run・疑わしい追加行のインライン指摘をさせます。
 
-- **理由付きのリスクスコア（0–100）。** 機密パス、テスト欠落、大きな diff、依存関係/CI/マイグレーション変更、認証コード、バイナリ、大量ファイル、疑わしい追加行。
-- **レビュー順序の提案とファイル別の説明。** リスク順にファイルを並べ、`--explain` が各ファイルがその位置に来た理由を示します。
-- **エビデンスパッケージ。** ツール/ルールのバージョン、判定、理由、PR の形の SHA-256 ダイジェスト（ファイル内容は含まない）を含む JSON。共有・再現可能。
-- **5 つのフレームワーク別ルールパック。** `node`、`python`、`go`、`java`、`iac` がスタック固有の機密パスとテストパターンを追加。`packs: [node, python]` で有効化。
-- **オプションのモデル支援レビュー（既定で無効）。** `--llm` は OpenAI 互換エンドポイントに高リスク PR のセカンドオピニオンを求めます。決定論的な結果は常に残り、失敗はエビデンスに記録されます。
-- **GitHub App + CLI。** 同じルールを使い、プッシュ前にローカルで実行するか、App に PR へコメントさせ check run を投稿させます。App はリポジトリの `.agent-pr-guard.yml` を読み、draft PR をスキップします。
+## Quick Start
 
-## クイックスタート（CLI）
+### CLI（npx）
 
 ```bash
 # リポジトリのチェックアウトで、直前のコミットに対して実行
@@ -48,11 +64,67 @@ npx agent-pr-guard check --range HEAD~1..HEAD --explain
 # エビデンスパッケージを書き出し、人手レビュー推奨時は非ゼロで終了（2）
 npx agent-pr-guard check --json --evidence guard-report.json
 
-# 任意: 高リスク PR に対して OpenAI 互換モデルへセカンドオピニオンを依頼
-npx agent-pr-guard check --range HEAD~1..HEAD --llm
+# GitHub code scanning 用に SARIF 2.1.0 を出力。--fail-on block でレビュー推奨のみの PR は通過
+npx agent-pr-guard check --range HEAD~1..HEAD --sarif agent-pr-guard.sarif --fail-on block
+
+# 設定ファイルを生成、またはルールと現在の重みを表示
+npx agent-pr-guard init
+npx agent-pr-guard rules
 ```
 
+> [!NOTE]
+> npm パッケージはまだ公開されていません。それまではソースからビルドしてください：`pnpm install && pnpm -r build`、次に `node packages/cli/dist/bin.js check --range HEAD~1..HEAD`。
+
 終了コード：`0` 通過、`2` 人手レビュー推奨、`3` 設定した `blockOn` ルールでブロック、`1` 使い方エラー。
+
+### ソースから実行
+
+```bash
+git clone https://github.com/tinyxinxin/agent-pr-guard
+cd agent-pr-guard
+pnpm install
+pnpm -r build
+node packages/cli/dist/bin.js check --range HEAD~1..HEAD
+```
+
+## GitHub Action
+
+```yaml
+name: agent-pr-guard
+on: pull_request
+
+permissions:
+  contents: read
+  security-events: write   # upload-sarif にのみ必要
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: tinyxinxin/agent-pr-guard@main
+        id: guard
+        with:
+          range: origin/${{ github.base_ref }}...HEAD
+          fail-on: review
+          sarif: agent-pr-guard.sarif
+      - run: echo "decision=${{ steps.guard.outputs.decision }} score=${{ steps.guard.outputs.score }}"
+      - uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: agent-pr-guard.sarif
+```
+
+| 入力 | 既定値 | 説明 |
+|---|---|---|
+| `range` | `HEAD~1..HEAD` | 分析する Git のリビジョン範囲 |
+| `config` | — | YAML 設定ファイルのパス |
+| `fail-on` | `review` | ステップを失敗させる最低の判定：`review` または `block` |
+| `evidence` | `agent-pr-guard-evidence.json` | エビデンス JSON の出力先 |
+| `sarif` | `agent-pr-guard.sarif` | SARIF レポートの出力先 |
+
+出力：`decision`、`score`、`level`。SARIF を code scanning にアップロードするには、このステップの後に `github/codeql-action/upload-sarif@v3` を追加します。
 
 ## GitHub App
 
@@ -75,9 +147,9 @@ pnpm build
 node dist/index.js
 ```
 
-トンネルまたは小さなホストでポート 3000 を公開し、App の webhook URL を `https://<host>/webhook` にします。`GET /health` は `{"ok":true}` を返します。
+または Docker で：`docker compose -f apps/github-app/docker-compose.yml up -d --build`。トンネルまたは小さなホストでポート 3000 を公開し、App の webhook URL を `https://<host>/webhook` にします。`GET /health` は `{"ok":true}` を返します。
 
-## 設定
+## Configuration
 
 リポジトリルートに `.agent-pr-guard.yml` を置きます。すべて任意で、既定値は `packages/core/rules/default.yaml` にあります。
 
@@ -107,7 +179,7 @@ llm:
   minLevel: high                          # このリスクレベル以上のみ実行
 ```
 
-## ルール
+## Rules
 
 | ルール id | 発火条件 |
 |---|---|
@@ -124,7 +196,7 @@ llm:
 
 リスクはトリアージの推定であり、正しさの判定ではありません。既定の `blockOn` は空で、マージの責任は常に人間にあります。
 
-### ルールパック
+## 対応ルールパック
 
 | パック | 追加される機密パス（例） | 追加されるテストパターン（例） |
 |---|---|---|
@@ -150,7 +222,15 @@ agent-pr-guard/
 └── pnpm-workspace.yaml
 ```
 
-## 開発
+## ❤️ コントリビュート
+
+Issue と Pull Request はいつでも歓迎です！ルールが diff に対して出したスコアに納得いかない場合は、（匿名化した）diff と期待した結果と共に Issue を開いてください。
+
+- ルールを調整：`packages/core/src/rules.ts` と `packages/core/test/` のテスト。
+- フレームワークパックを追加：`packages/core/src/packs.ts`。
+- 詳しくは [CONTRIBUTING.md](CONTRIBUTING.md) を参照。
+
+### 開発環境
 
 ```bash
 pnpm install
@@ -158,6 +238,36 @@ pnpm -r build       # すべてのパッケージをビルド
 pnpm test           # vitest
 pnpm -r typecheck
 ```
+
+## 🌍 コミュニティ
+
+- [GitHub Issues](https://github.com/tinyxinxin/agent-pr-guard/issues) — バグ、ルールのフィードバック、アイデア
+- [GitHub Discussions](https://github.com/tinyxinxin/agent-pr-guard/discussions) — 使い方の質問と事例
+
+## ❤️ 謝辞
+
+実際のリポジトリで試して、スコアがどこで間違っているかを教えてくれたすべての人に感謝します。
+
+<a href="https://github.com/tinyxinxin/agent-pr-guard/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=tinyxinxin/agent-pr-guard&max=100&columns=10" alt="コントリビューター" />
+</a>
+
+## ⭐ Star History
+
+> [!TIP]
+> このプロジェクトが役に立った、あるいは今後の発展に興味があれば、ぜひ Star をお願いします。それがこのオープンソースプロジェクトを維持する力になります。
+
+<div align="center">
+
+[![Star History Chart](https://api.star-history.com/svg?repos=tinyxinxin/agent-pr-guard&type=Date)](https://star-history.com/#tinyxinxin/agent-pr-guard&Date)
+
+</div>
+
+<div align="center">
+
+_AI エージェントは人がレビューできるより速く書く — このツールはそれを遅くせず、どこから見るべきかを教えるだけです。_
+
+</div>
 
 ## ライセンス
 

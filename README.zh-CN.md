@@ -1,42 +1,58 @@
-# agent-pr-guard
+<h1 align="center">agent-pr-guard</h1>
 
-[English](README.md) | **简体中文** | [日本語](README.ja.md) | [Deutsch](README.de.md) | [Français](README.fr.md)
+<p align="center">
+  <strong>面向 AI 生成 Pull Request 的风险分级、证据优先守卫。</strong><br/>
+  用可解释规则给每个 PR 打分、给出审查顺序，并输出可复核的证据包 —— 不调用模型、不存储源码、不替换你的 CI。
+</p>
 
-**面向 AI 生成 Pull Request 的风险分级、证据优先守卫工具。**
+<p align="center">
+  <a href="#quick-start"><strong>快速开始</strong></a>
+  &nbsp; · &nbsp;
+  <a href="#github-action"><strong>GitHub Action</strong></a>
+  &nbsp; · &nbsp;
+  <a href="#github-app"><strong>GitHub App</strong></a>
+  &nbsp; · &nbsp;
+  <a href="#configuration"><strong>配置</strong></a>
+  &nbsp; · &nbsp;
+  <a href="#rules"><strong>规则</strong></a>
+</p>
 
-它读取 PR 的 diff，用可解释的规则打出风险分，给出审查顺序，并输出一份可复核的证据包——不调用模型、不存储源码、不替换你的 CI。
+<p align="center">
+  <a href="https://github.com/tinyxinxin/agent-pr-guard/releases/latest"><img src="https://img.shields.io/github/v/release/tinyxinxin/agent-pr-guard?color=2f81f7" alt="最新版本"></a>
+  <a href="https://github.com/tinyxinxin/agent-pr-guard/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue.svg" alt="许可证"></a>
+  <a href="https://github.com/tinyxinxin/agent-pr-guard"><img src="https://img.shields.io/badge/Node.js-20%2B-5fa04e.svg" alt="Node.js"></a>
+  <a href="https://github.com/tinyxinxin/agent-pr-guard/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/tinyxinxin/agent-pr-guard/ci.yml?branch=main&label=CI" alt="CI"></a>
+  <a href="https://github.com/tinyxinxin/agent-pr-guard/stargazers"><img src="https://img.shields.io/github/stars/tinyxinxin/agent-pr-guard?color=yellow" alt="Stars"></a>
+</p>
 
-```
-agent-pr-guard  risk 78/100 (HIGH)  decision=review
+---
 
-Reasons:
-  +18  suspicious-content: Added lines contain suspicious pattern(s): calls eval [src/auth/session.ts]
-  +16  auth-change: Changes auth/access-control code (src/auth/session.ts)
-  +14  migration-change: Changes database migration or schema (db/migrations/001.sql)
-  +14  sensitive-path: Touches 2 sensitive path(s) (db/migrations/001.sql, src/auth/session.ts)
-  +16  missing-tests: Changes 2 code file(s) but no tests
+<p align="center">AI Agent 现在打开了很大比例的 Pull Request，而审查队列和事故的增长速度已经超过审查能力。agent-pr-guard 读取 diff、用确定性可复现的规则打出风险分、告诉你先看哪些文件，并写出一份可复核的证据包。</p>
 
-Review order:
-   1. src/auth/session.ts  [33]
-   2. db/migrations/001.sql  [29]
-```
+<p align="center">
+  <a href="./README.md">English</a> ·
+  <a href="./README.zh-CN.md">简体中文</a> ·
+  <a href="./README.ja.md">日本語</a> ·
+  <a href="./README.de.md">Deutsch</a> ·
+  <a href="./README.fr.md">Français</a>
+</p>
 
-## 为什么
+<p align="center">
+  <img src="./docs/assets/guard-demo.png" alt="agent-pr-guard 终端输出" width="720">
+</p>
 
-- AI Agent 现在打开了相当大比例的 PR，而审查队列和事故的增长速度已经超过审查能力。
-- 现有 AI 审查器用概率化的文字回答“哪里看起来有问题”；**agent-pr-guard 回答的是“这个 PR 应该多仔细地审、证据是什么”**，用的是确定性、可复现的规则。
-- 默认不阻断。你可以自行开启 `blockOn` 规则；其余情况只给出建议和一份产物。
+## 主要功能
 
-## 它做什么
+1. 🧮 **0–100 分风险评分并说明理由。** 十条确定性规则覆盖敏感路径、缺少测试、超大 diff、依赖/CI/迁移变更、鉴权代码、二进制文件、文件过多和可疑的新增行。
+2. 🗂️ **建议审查顺序，逐文件解释。** `--explain` 说明每个文件为什么排在那个位置，让人类先看 `src/auth/session.ts` 而不是 README。
+3. 🧾 **证据包。** 一份 JSON，包含工具/规则版本、决定、理由，以及 PR 形态的 SHA-256 摘要 —— 不含文件内容。
+4. 🧩 **五个框架规则包。** `node`、`python`、`go`、`java`、`iac` 追加对应技术栈的敏感路径与测试匹配。
+5. 🤖 **可选模型辅助复核。** 默认关闭；`--llm` 会让 OpenAI 兼容端点对高风险 PR 给出第二意见，确定性结果始终保留。
+6. 🐙 **GitHub App + GitHub Action + CLI。** 处处同一套规则：推送前本地运行、在 CI 里卡住 PR，或让 App 评论、提交 check run 并逐行标出可疑新增。
 
-- **0–100 分风险评分，并说明理由。** 敏感路径、缺少测试、超大 diff、依赖/CI/迁移变更、鉴权代码、二进制文件、文件过多、可疑的新增行。
-- **建议审查顺序，并给出逐文件解释。** 按风险给文件排序，让人类先看 `src/auth/session.ts`，而不是 README；`--explain` 说明每个文件为什么排在那个位置。
-- **证据包。** 一份 JSON，包含工具/规则版本、决定、理由，以及 PR 形态的 SHA-256 摘要（不含文件内容），可分享、可复现。
-- **五个框架规则包。** `node`、`python`、`go`、`java`、`iac` 追加对应技术栈的敏感路径与测试匹配；用 `packs: [node, python]` 开启。
-- **可选模型辅助复核（默认关闭）。** `--llm` 会让 OpenAI 兼容端点对高风险 PR 给出第二意见；确定性结果始终保留，模型调用失败会写入证据而不会抛出。
-- **GitHub App + CLI。** 两者用同一套规则：推送前在本地跑，或让 App 在 PR 上评论并提交 check run。App 会读取仓库里的 `.agent-pr-guard.yml`，并跳过 draft PR。
+## Quick Start
 
-## 快速开始（CLI）
+### CLI（npx）
 
 ```bash
 # 在仓库检出目录中，针对上一次提交运行
@@ -48,11 +64,67 @@ npx agent-pr-guard check --range HEAD~1..HEAD --explain
 # 写出证据包；当建议人工审查时以非零码退出（2）
 npx agent-pr-guard check --json --evidence guard-report.json
 
-# 可选：对高风险 PR 请求 OpenAI 兼容模型的第二意见
-npx agent-pr-guard check --range HEAD~1..HEAD --llm
+# 输出 SARIF 2.1.0 给 GitHub code scanning；--fail-on block 让仅建议审查的 PR 通过
+npx agent-pr-guard check --range HEAD~1..HEAD --sarif agent-pr-guard.sarif --fail-on block
+
+# 生成起始配置，或列出规则与当前权重
+npx agent-pr-guard init
+npx agent-pr-guard rules
 ```
 
+> [!NOTE]
+> npm 包尚未发布。在此之前请从源码构建：`pnpm install && pnpm -r build`，然后运行 `node packages/cli/dist/bin.js check --range HEAD~1..HEAD`。
+
 退出码：`0` 通过，`2` 建议人工审查，`3` 被已配置的 `blockOn` 规则阻断，`1` 用法错误。
+
+### 从源码运行
+
+```bash
+git clone https://github.com/tinyxinxin/agent-pr-guard
+cd agent-pr-guard
+pnpm install
+pnpm -r build
+node packages/cli/dist/bin.js check --range HEAD~1..HEAD
+```
+
+## GitHub Action
+
+```yaml
+name: agent-pr-guard
+on: pull_request
+
+permissions:
+  contents: read
+  security-events: write   # 仅上传 SARIF 时需要
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: tinyxinxin/agent-pr-guard@main
+        id: guard
+        with:
+          range: origin/${{ github.base_ref }}...HEAD
+          fail-on: review
+          sarif: agent-pr-guard.sarif
+      - run: echo "decision=${{ steps.guard.outputs.decision }} score=${{ steps.guard.outputs.score }}"
+      - uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: agent-pr-guard.sarif
+```
+
+| 输入 | 默认值 | 说明 |
+|---|---|---|
+| `range` | `HEAD~1..HEAD` | 要分析的 Git 修订范围 |
+| `config` | — | YAML 配置文件路径 |
+| `fail-on` | `review` | 让步骤失败的最低决定：`review` 或 `block` |
+| `evidence` | `agent-pr-guard-evidence.json` | 证据 JSON 的写出路径 |
+| `sarif` | `agent-pr-guard.sarif` | SARIF 报告的写出路径 |
+
+输出：`decision`、`score`、`level`。要上传 SARIF 到 code scanning，在此步骤后添加 `github/codeql-action/upload-sarif@v3`。
 
 ## GitHub App
 
@@ -75,9 +147,9 @@ pnpm build
 node dist/index.js
 ```
 
-用隧道或一台小主机暴露 3000 端口，并把 App 的 webhook URL 设为 `https://<host>/webhook`。`GET /health` 返回 `{"ok":true}`。
+或用 Docker：`docker compose -f apps/github-app/docker-compose.yml up -d --build`。用隧道或一台小主机暴露 3000 端口，并把 App 的 webhook URL 设为 `https://<host>/webhook`。`GET /health` 返回 `{"ok":true}`。
 
-## 配置
+## Configuration
 
 把 `.agent-pr-guard.yml` 放在仓库根目录。所有项都是可选的；默认值在 `packages/core/rules/default.yaml`。
 
@@ -107,7 +179,7 @@ llm:
   minLevel: high                          # 仅对该风险等级及以上的 PR 运行
 ```
 
-## 规则
+## Rules
 
 | 规则 id | 触发条件 |
 |---|---|
@@ -124,7 +196,7 @@ llm:
 
 风险分是分流估计，不是正确性结论。默认 `blockOn` 为空：每次合并的责任仍在人。
 
-### 规则包
+## 支持的规则包
 
 | 规则包 | 追加的敏感路径（示例） | 追加的测试匹配（示例） |
 |---|---|---|
@@ -150,7 +222,15 @@ agent-pr-guard/
 └── pnpm-workspace.yaml
 ```
 
-## 开发
+## ❤️ 参与贡献
+
+欢迎提交 Issue 和 Pull Request！如果某个规则在某个 diff 上给出的分数你不认同，带上（脱敏后的）diff 和你期望的结果来开 Issue。
+
+- 调整规则：`packages/core/src/rules.ts` + `packages/core/test/` 里的测试。
+- 新增框架规则包：`packages/core/src/packs.ts`。
+- 完整指南见 [CONTRIBUTING.md](CONTRIBUTING.md)。
+
+### 开发环境
 
 ```bash
 pnpm install
@@ -158,6 +238,36 @@ pnpm -r build       # 构建所有包
 pnpm test           # vitest
 pnpm -r typecheck
 ```
+
+## 🌍 社区
+
+- [GitHub Issues](https://github.com/tinyxinxin/agent-pr-guard/issues) —— 缺陷、规则反馈、想法
+- [GitHub Discussions](https://github.com/tinyxinxin/agent-pr-guard/discussions) —— 使用问题与展示
+
+## ❤️ 特别感谢
+
+感谢每一个在真实仓库上试用它、并告诉我分数哪里不对的人。
+
+<a href="https://github.com/tinyxinxin/agent-pr-guard/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=tinyxinxin/agent-pr-guard&max=100&columns=10" alt="贡献者" />
+</a>
+
+## ⭐ Star History
+
+> [!TIP]
+> 如果这个项目帮到了你，或者你对它的未来感兴趣，请给个项目 Star。这是维护这个开源项目的动力。
+
+<div align="center">
+
+[![Star History Chart](https://api.star-history.com/svg?repos=tinyxinxin/agent-pr-guard&type=Date)](https://star-history.com/#tinyxinxin/agent-pr-guard&Date)
+
+</div>
+
+<div align="center">
+
+_AI Agent 写得比人审得快 —— 这个工具不会拖慢它们，只会告诉你先看哪里。_
+
+</div>
 
 ## 许可证
 
